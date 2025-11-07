@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle do Restaurante - ADM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    // 1. GERAÇÃO DA LISTA DE OPÇÕES JAVASCRIPT
+    // Usa a lista de funcionários do EJS para criar as opções do SELECT.
+    const employeeList = <%- JSON.stringify(employees.map(emp => ({ name: emp.name, id: emp._id }))) %>;
+    
+    let employeeOptions = '<option value="">-- Selecione o Funcionário --</option>';
+    employeeList.forEach(emp => {
+        employeeOptions += `<option value="${emp.name}">${emp.name}</option>`;
+    });
+
+    // Função para adicionar campos dinâmicos para Contas a Receber (AGORA USA SELECT)
+    function addReceivableField() {
+        const container = document.getElementById('receivables-container');
+        const newRow = document.createElement('div');
+        newRow.className = 'flex gap-2 mb-2';
+        newRow.innerHTML = `
+            <select name="receivables_names[]" required class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                ${employeeOptions}
+            </select>
+            <input type="number" step="0.01" name="receivables_values[]" placeholder="Valor (R$)" min="0.01" class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 focus:ring-blue-500 focus:border-blue-500">
+        `;
+        container.appendChild(newRow);
+    }
+    
+    // Função para adicionar campos dinâmicos para Entregas (AGORA USA SELECT)
+    function addDeliveryField() {
+        const container = document.getElementById('deliveries-container');
+        const newRow = document.createElement('div');
+        newRow.className = 'flex gap-2 mb-2';
+        newRow.innerHTML = `
+            <select name="delivery_employee[]" required class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                ${employeeOptions}
+            </select>
+            <input type="number" name="delivery_count[]" placeholder="Qtd. Entregas" min="1" class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 focus:ring-blue-500 focus:border-blue-500">
+        `;
+        container.appendChild(newRow);
+    }
+    
+    // Inicializa um campo vazio se não houver dados
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('receivables-container') && document.getElementById('receivables-container').children.length === 0) {
+            addReceivableField();
+        }
+        if (document.getElementById('deliveries-container') && document.getElementById('deliveries-container').children.length === 0) {
+            addDeliveryField();
+        }
+    });
+
+    // Função para mudar a data e recarregar a página (HISTÓRICO)
+    function changeDate(element) {
+        const date = element.value;
+        window.location.href = `/admin?date=${date}`;
+    }
+    
+    </script>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans">
+
+    <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8 pb-4 border-b border-gray-200">
+            
+            <div class="flex items-center space-x-4 mb-4 md:mb-0">
+                <input 
+                    type="date" 
+                    value="<%= selectedDate %>" 
+                    onchange="changeDate(this)" 
+                    class="p-2 border border-gray-300 rounded-lg text-gray-700 shadow-sm focus:ring-blue-500 focus:border-blue-500"
+                >
+                <h1 class="text-3xl font-extrabold text-gray-900 leading-tight">
+                    📊 Painel Administrativo - Caixa do dia <span class="text-blue-600"><%= displayDate %></span>
+                </h1>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <a href="/logout" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg text-sm transition duration-200 shadow-md">Sair (ADM)</a>
+                
+                <a href="/admin/export" 
+                    class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-3 rounded-lg transition duration-200 text-xs sm:text-sm shadow-md whitespace-nowrap">
+                    ⬇️ Exportar <span class="hidden sm:inline-block">Relatório Financeiro</span> (CSV)
+                </a>
+            </div>
+        </div>
+        
+        <% if (creditMessage) { %>
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg relative mb-6" role="alert">
+                <span class="block sm:inline"><%= creditMessage %></span>
+            </div>
+        <% } %>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-blue-100 transform hover:scale-105 transition duration-300">
+                <h2 class="text-xl font-bold text-blue-800 mb-3 border-b border-blue-200 pb-2">Caixa no Início do Dia</h2>
+                <p class="text-4xl font-extrabold text-blue-900 mt-2">R$ <%= dailyCash.initial_cash.toFixed(2).replace('.', ',') %></p>
+                <form action="/cash/initial" method="POST" class="mt-5 flex flex-col sm:flex-row gap-3">
+                    <input type="hidden" name="date" value="<%= selectedDate %>"> 
+                    
+                    <input type="number" step="0.01" name="initial_cash" placeholder="Valor Inicial (R$)" required 
+                        class="p-2 border border-gray-300 rounded-lg grow shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-200 shrink-0">Definir</button>
+                </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-yellow-100 transform hover:scale-105 transition duration-300">
+                <h2 class="text-xl font-bold text-yellow-800 mb-3 border-b border-yellow-200 pb-2">Total Saídas para Compras</h2>
+                <p class="text-4xl font-extrabold text-yellow-900 mt-2">R$ <%= totalPurchasesOut.replace('.', ',') %></p>
+                <form action="/cash/purchase" method="POST" class="mt-5 space-y-3">
+                    <input type="hidden" name="date" value="<%= selectedDate %>"> 
+
+                    <input type="text" name="description" placeholder="Ex: Cebola, Troco" required 
+                        class="p-2 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-yellow-500 focus:border-yellow-500">
+                    <input type="number" step="0.01" name="value" placeholder="Valor (R$)" min="0" required 
+                        class="p-2 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-yellow-500 focus:border-yellow-500">
+                    <button type="submit" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 rounded-lg shadow-md transition duration-200">Registrar Saída</button>
+                </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-green-100 transform hover:scale-105 transition duration-300">
+                <h2 class="text-xl font-bold text-green-800 mb-3 border-b border-green-200 pb-2">Saldo Líquido Atual</h2>
+                <p class="text-lg font-semibold text-gray-700">Cálculo: Início + Recebíveis - Compras</p>
+                <p class="text-5xl font-extrabold mt-3 
+                    <%= saldoLiquidoAtual < 0 ? 'text-red-600' : 'text-green-600' %>">
+                    R$ <%= saldoLiquidoAtual.replace('.', ',') %>
+                </p>
+                <p class="text-sm text-gray-500 mt-4">Valor base para conferência. Não é o valor final do dia.</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-100 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-3">Histórico de Saídas para Compras</h2>
+            <ul class="space-y-3">
+                <% if (dailyCash.purchases_out.length > 0) { %>
+                    <% dailyCash.purchases_out.forEach(p => { %>
+                        <li class="flex justify-between items-center p-3 bg-gray-50 border-l-4 border-yellow-400 rounded-lg shadow-sm">
+                            <span class="text-gray-700 font-medium text-lg"><%= p.description %></span>
+                            <span class="font-extrabold text-yellow-800 text-lg">R$ <%= p.value.toFixed(2).replace('.', ',') %></span>
+                        </li>
+                    <% }); %>
+                <% } else { %>
+                    <p class="text-gray-500 italic p-2">Nenhuma saída de compra registrada ainda para este dia.</p>
+                <% } %>
+            </ul>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-100 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-3">Fechamento do Dia e Relatórios</h2>
+            
+            <form action="/cash/final" method="POST" class="space-y-6">
+                <input type="hidden" name="date" value="<%= selectedDate %>"> 
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 border-b pb-6">
+                    <div>
+                        <label for="final_cash" class="block text-sm font-medium text-gray-700 mb-1">Caixa Final (Dinheiro Físico/Troco)</label>
+                        <input type="number" step="0.01" id="final_cash" name="final_cash" value="<%= dailyCash.final_cash.toFixed(2) %>" required 
+                            class="mt-1 p-3 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="high_notes" class="block text-sm font-medium text-gray-700 mb-1">Notas Altas (Transferências, Cartão)</label>
+                        <input type="number" step="0.01" id="high_notes" name="high_notes" value="<%= dailyCash.high_notes.toFixed(2) %>" required 
+                            class="mt-1 p-3 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div class="md:col-span-2 p-4 bg-gray-50 rounded-lg text-xl font-bold text-gray-800 shadow-inner border border-gray-200">
+                        Total Final Registrado: <span class="text-blue-700">R$ <%= saldoCaixa.replace('.', ',') %></span> (Caixa + Notas Altas)
+                    </div>
+                </div>
+
+                <div class="border-b pb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Contas a Receber Hoje (Pagamentos do dia)</h3>
+                    <div id="receivables-container" class="space-y-2">
+                        <% dailyCash.receivables.forEach(item => { %>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <select name="receivables_names[]" required 
+                                    class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="">-- Selecione o Funcionário --</option>
+                                    <% employees.forEach(emp => { %>
+                                        <option value="<%= emp.name %>" <%= item.name === emp.name ? 'selected' : '' %>>
+                                            <%= emp.name %>
+                                        </option>
+                                    <% }); %>
+                                </select>
+                                <input type="number" step="0.01" name="receivables_values[]" placeholder="Valor (R$)" value="<%= item.value.toFixed(2) %>" min="0.01" 
+                                    class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        <% }); %>
+                    </div>
+                    <button type="button" onclick="addReceivableField()" class="mt-4 text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center space-x-1">
+                        <span>+ Adicionar mais contas</span>
+                    </button>
+                </div>
+                
+                <div class="border-b pb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Entregas do Dia (Fórmula: Qtd x R$6 + R$25)</h3>
+                    <div id="deliveries-container" class="space-y-2">
+                        <% dailyCash.deliveries_log.forEach(item => { %>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <select name="delivery_employee[]" required 
+                                    class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="">-- Selecione o Entregador --</option>
+                                    <% employees.forEach(emp => { %>
+                                        <option value="<%= emp.name %>" <%= item.employee_name === emp.name ? 'selected' : '' %>>
+                                            <%= emp.name %>
+                                        </option>
+                                    <% }); %>
+                                </select>
+                                <input type="number" name="delivery_count[]" placeholder="Qtd. Entregas" value="<%= item.deliveries_count %>" min="1" 
+                                    class="p-2 border border-gray-300 rounded-lg w-full sm:w-1/2 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        <% }); %>
+                    </div>
+                    <button type="button" onclick="addDeliveryField()" class="mt-4 text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center space-x-1">
+                        <span>+ Adicionar mais entregas</span>
+                    </button>
+                    <p class="text-xl font-extrabold mt-6 text-gray-800">Total a Pagar por Entregas: <span class="text-indigo-600">R$ <%= totalDeliveriesPay.replace('.', ',') %></span></p>
+                </div>
+                
+                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg transition duration-200 shadow-lg text-lg">
+                    💾 SALVAR FECHAMENTO DO DIA
+                </button>
+            </form>
+        </div>
+
+
+        <div id="schedule-section" class="bg-white p-6 rounded-xl shadow-lg border border-gray-100 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-3">👥 Gerenciamento de Equipe e Escala</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                
+                <div class="bg-gray-50 p-5 rounded-lg border border-gray-200 shadow-sm">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">Adicionar Novo Funcionário</h3>
+                    <form action="/employee/add" method="POST" class="space-y-3">
+                        <input type="text" name="name" placeholder="Nome Completo" required 
+                            class="p-2 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-purple-500 focus:border-purple-500">
+                        <input type="password" name="pin" placeholder="PIN de 4 dígitos" required maxlength="4" 
+                            class="p-2 border border-gray-300 rounded-lg w-full shadow-sm focus:ring-purple-500 focus:border-purple-500">
+                        <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 rounded-lg shadow-md transition duration-200">Registrar</button>
+                    </form>
+                </div>
+                
+                <div class="bg-indigo-50 p-5 rounded-lg border border-indigo-200 col-span-2 shadow-sm">
+                    <h3 class="text-lg font-semibold text-indigo-800 mb-3">Escala e Crédito Automático (R$15)</h3>
+                    <p class="text-sm text-indigo-700 mb-4">Aperte o botão abaixo para adicionar R$15 de crédito aos funcionários escalados para **hoje** (<%= displayDate %>) que ainda não receberam.</p>
+                    <form action="/admin/add-daily-credit" method="POST">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                            ACESSAR ESCALA E ADICIONAR CRÉDITO DIÁRIO
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+            <h3 class="text-xl font-bold text-gray-800 mt-6 mb-4 border-t pt-4">Escala Semanal e Créditos Atuais</h3>
+            
+            <div class="overflow-x-auto bg-gray-50 rounded-lg shadow-inner border border-gray-200 p-2">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Nome / PIN</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Crédito (R$)</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider" colspan="7">Escala de Trabalho (Clique para editar)</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Consumo Total</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Ação</th>
+                        </tr>
+                        <tr class="text-center bg-gray-50">
+                            <td colspan="2"></td>
+                            <% dayNames.forEach(day => { %>
+                                <td class="px-3 py-2 text-xs font-bold text-gray-700 border-l border-r border-gray-200"><%= day.substring(0, 3) %></td>
+                            <% }); %>
+                            <td colspan="2"></td>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <% employees.forEach(emp => { %>
+                            <% 
+                                const creditColor = emp.daily_credit_balance >= 0 ? 'text-green-600' : 'text-red-600';
+                            %>
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                    <%= emp.name %> (<span class="text-gray-500 text-xs"><%= emp.pin %></span>)
+                                </td>
+                                
+                                <td class="px-3 py-4 whitespace-nowrap text-sm font-bold <%= creditColor %>">
+                                    R$ <%= emp.daily_credit_balance.toFixed(2).replace('.', ',') %>
+                                </td>
+                                
+                                <% dayNames.forEach(day => { %>
+                                    <td class="px-3 py-2 border-l border-r border-gray-200 text-center">
+                                            <form action="/employee/schedule/<%= emp._id %>" method="POST" class="inline">
+    <input type="hidden" name="day" value="<%= day %>">
+    <input type="hidden" name="isWorking" value="<%= !emp.schedule[day] %>">
+    <button type="submit" 
+        class="text-xs font-bold rounded-full h-6 w-6 flex items-center justify-center 
+        <%= emp.schedule[day] ? 'bg-green-500 text-white shadow-sm hover:bg-green-600' : 'bg-red-200 text-red-600 hover:bg-red-300' %>"
+        title="<%= emp.schedule[day] ? 'Trabalha (Clique para FOLGA)' : 'Folga (Clique para ESCALA)' %>">
+        <%= emp.schedule[day] ? '✓' : 'X' %>
+    </button>
+</form>
+                                    </td>
+                                <% }); %>
+
+                                <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-700 font-medium">
+                                    R$ <%= emp.totalConsumption.toFixed(2).replace('.', ',') %>
+                                </td>
+
+                                <td class="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                    <form action="/employee/deactivate/<%= emp._id %>" method="POST" class="inline">
+                                        <button type="submit" class="text-red-600 hover:text-red-800 text-xs font-semibold" onclick="return confirm('Tem certeza que deseja desativar <%= emp.name %>? Isso manterá o histórico, mas removerá o acesso.')">
+                                            Desativar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Controle de Caixa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+    <div class="w-full max-w-md">
+        <div class="bg-white p-8 rounded-xl shadow-2xl border border-gray-200">
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-6 text-center">
+                🔒 Login do Sistema
+            </h1>
+            <p class="text-center text-gray-500 mb-6">Use seu PIN de Funcionário ou o PIN de Administrador (1111).</p>
+            
+            <% if (error) { %>
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+                    <span class="block sm:inline"><%= error %></span>
+                </div>
+            <% } %>
+
+            <form action="/login" method="POST" class="space-y-6">
+                <div>
+                    <label for="pin" class="block text-sm font-medium text-gray-700">PIN de Acesso</label>
+                    <input type="password" id="pin" name="pin" placeholder="Seu PIN (Ex: 1234 ou 1111)" required maxlength="4" class="mt-1 p-3 border border-gray-300 rounded-lg w-full focus:ring-blue-500 focus:border-blue-500 text-center text-xl tracking-widest">
+                </div>
+                
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition duration-200">
+                    Acessar Painel
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

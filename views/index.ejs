@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle do Restaurante - ADM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Função para adicionar campos dinamicamente (Contas a Receber)
+        function addReceivableField() {
+            const container = document.getElementById('receivables-container');
+            const newRow = document.createElement('div');
+            newRow.className = 'flex gap-2 mb-2';
+            newRow.innerHTML = `
+                <input type="text" name="receivables_names[]" placeholder="Nome" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                <input type="number" step="0.01" name="receivables_values[]" placeholder="Valor (R$)" min="0.01" class="p-2 border border-gray-300 rounded-lg w-1/2">
+            `;
+            container.appendChild(newRow);
+        }
+         // Função para adicionar campos dinamicamente (Entregas)
+         function addDeliveryField() {
+            const container = document.getElementById('deliveries-container');
+            const newRow = document.createElement('div');
+            newRow.className = 'flex gap-2 mb-2';
+            newRow.innerHTML = `
+                <input type="text" name="delivery_employee[]" placeholder="Nome Entregador" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                <input type="number" name="delivery_count[]" placeholder="Qtd. Entregas" min="1" class="p-2 border border-gray-300 rounded-lg w-1/2">
+            `;
+            container.appendChild(newRow);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            // Se não houver dados salvos no BD, inicia com um campo vazio para facilitar
+            if (document.getElementById('receivables-container').children.length === 0) {
+                 addReceivableField();
+            }
+             if (document.getElementById('deliveries-container').children.length === 0) {
+                 addDeliveryField();
+            }
+        });
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-6 border-b pb-2">
+            📊 Painel Administrativo - Caixa e Equipe (<%= todayDate %>)
+        </h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+            
+            <div class="bg-blue-100 p-6 rounded-xl shadow-lg border border-blue-200">
+                <h2 class="text-xl font-bold text-blue-800 mb-3 border-b border-blue-300 pb-2">Caixa no Início do Dia</h2>
+                <p class="text-3xl font-bold text-blue-900">R$ <%= dailyCash.initial_cash.toFixed(2).replace('.', ',') %></p>
+                <form action="/cash/initial" method="POST" class="mt-4 flex gap-2">
+                    <input type="number" step="0.01" name="initial_cash" placeholder="Valor Inicial (R$)" required class="p-2 border border-gray-300 rounded-lg flex-grow">
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Definir</button>
+                </form>
+            </div>
+
+            <div class="bg-yellow-100 p-6 rounded-xl shadow-lg border border-yellow-200">
+                <h2 class="text-xl font-bold text-yellow-800 mb-3 border-b border-yellow-300 pb-2">Total Saídas para Compras</h2>
+                <p class="text-3xl font-bold text-yellow-900">R$ <%= totalPurchasesOut.replace('.', ',') %></p>
+                <form action="/cash/purchase" method="POST" class="mt-4 space-y-2">
+                    <input type="text" name="description" placeholder="Ex: Cebola, Troco" required class="p-2 border border-gray-300 rounded-lg w-full">
+                    <input type="number" step="0.01" name="value" placeholder="Valor (R$)" min="0" required class="p-2 border border-gray-300 rounded-lg w-full">
+                    <button type="submit" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 rounded-lg">Registrar Saída</button>
+                </form>
+            </div>
+
+            <div class="bg-green-100 p-6 rounded-xl shadow-lg border border-green-200">
+                <h2 class="text-xl font-bold text-green-800 mb-3 border-b border-green-300 pb-2">Saldo Líquido Atual</h2>
+                <p class="text-lg font-semibold text-green-800">Cálculo: Início - Compras</p>
+                <p class="text-4xl font-bold mt-1 
+                    <%= saldoLiquidoAtual < 0 ? 'text-red-600' : 'text-green-600' %>">
+                    R$ <%= saldoLiquidoAtual.replace('.', ',') %>
+                </p>
+                <p class="text-xs text-gray-500 mt-2">Valor base para conferência. Não é o valor final do dia.</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-xl border border-gray-100 mb-8">
+            <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Histórico de Saídas para Compras</h2>
+            <ul class="space-y-2">
+                <% if (dailyCash.purchases_out.length > 0) { %>
+                    <% dailyCash.purchases_out.forEach(p => { %>
+                        <li class="flex justify-between p-2 bg-gray-50 border-l-4 border-yellow-400 rounded-md">
+                            <span class="text-gray-700"><%= p.description %></span>
+                            <span class="font-semibold text-yellow-800">R$ <%= p.value.toFixed(2).replace('.', ',') %></span>
+                        </li>
+                    <% }); %>
+                <% } else { %>
+                    <p class="text-gray-500 italic">Nenhuma saída de compra registrada ainda.</p>
+                <% } %>
+            </ul>
+        </div>
+
+
+        <div class="bg-white p-6 rounded-xl shadow-xl border border-gray-100 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Fechamento do Dia e Relatórios</h2>
+            
+            <form action="/cash/final" method="POST" class="space-y-6">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-b pb-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Caixa Final (Dinheiro Físico/Troco)</label>
+                        <input type="number" step="0.01" name="final_cash" value="<%= dailyCash.final_cash.toFixed(2) %>" required class="mt-1 p-3 border border-gray-300 rounded-lg w-full">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Notas Altas (Transferências, Cartão)</label>
+                        <input type="number" step="0.01" name="high_notes" value="<%= dailyCash.high_notes.toFixed(2) %>" required class="mt-1 p-3 border border-gray-300 rounded-lg w-full">
+                    </div>
+                    <div class="md:col-span-2 p-3 bg-gray-100 rounded-lg text-lg font-bold">
+                        Total Final Registrado: R$ <%= saldoCaixa.replace('.', ',') %> (Caixa + Notas Altas)
+                    </div>
+                </div>
+
+                <div class="border-b pb-4">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Contas a Receber Hoje (Pagamentos do dia)</h3>
+                    <div id="receivables-container">
+                         <% dailyCash.receivables.forEach(item => { %>
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" name="receivables_names[]" placeholder="Nome" value="<%= item.name %>" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                                <input type="number" step="0.01" name="receivables_values[]" placeholder="Valor (R$)" value="<%= item.value.toFixed(2) %>" min="0.01" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                            </div>
+                        <% }); %>
+                    </div>
+                    <button type="button" onclick="addReceivableField()" class="mt-2 text-blue-600 hover:text-blue-800 text-sm font-semibold">+ Adicionar mais contas</button>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Entregas do Dia (Fórmula: Qtd x 6 + 25)</h3>
+                    <div id="deliveries-container">
+                         <% dailyCash.deliveries_log.forEach(item => { %>
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" name="delivery_employee[]" placeholder="Nome Entregador" value="<%= item.employee_name %>" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                                <input type="number" name="delivery_count[]" placeholder="Qtd. Entregas" value="<%= item.deliveries_count %>" min="1" class="p-2 border border-gray-300 rounded-lg w-1/2">
+                            </div>
+                        <% }); %>
+                    </div>
+                    <button type="button" onclick="addDeliveryField()" class="mt-2 text-blue-600 hover:text-blue-800 text-sm font-semibold">+ Adicionar mais entregas</button>
+                    <p class="text-lg font-bold mt-4">Total a Pagar por Entregas: R$ <%= totalDeliveriesPay.replace('.', ',') %></p>
+                </div>
+                
+                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg transition duration-200">
+                    SALVAR FECHAMENTO DO DIA
+                </button>
+            </form>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-xl border border-gray-100">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">💳 Controle de Crédito e Consumo da Equipe</h2>
+            
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-700 mt-4 mb-3">Adicionar Novo Funcionário (ADM)</h3>
+                <form action="/employee/add" method="POST" class="flex gap-2">
+                    <input type="text" name="name" placeholder="Nome Completo do Funcionário" required class="p-2 border border-gray-300 rounded-lg flex-grow">
+                    <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg">Adicionar</button>
+                </form>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nome</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Crédito Acumulado</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consumo Total</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ADM (Adicionar R$15)</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">FUNC. (Registrar Consumo)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        <% employees.forEach(emp => { %>
+                            <% 
+                                const creditColor = emp.daily_credit_balance >= 0 ? 'text-green-600' : 'text-red-600';
+                                const limitExceeded = emp.daily_credit_balance < 0;
+                            %>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900"><%= emp.name %></td>
+                                
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold <%= creditColor %>">
+                                    R$ <%= emp.daily_credit_balance.toFixed(2).replace('.', ',') %>
+                                    <% if (limitExceeded) { %>
+                                        <span class="text-xs bg-red-100 text-red-700 p-1 rounded">LIMITE EXCEDIDO</span>
+                                    <% } %>
+                                </td>
+
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    R$ <%= emp.totalConsumption.toFixed(2).replace('.', ',') %>
+                                </td>
+
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <form action="/employee/add-credit/<%= emp._id %>" method="POST">
+                                        <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white py-1 px-3 rounded-lg text-xs" title="Adiciona R$15 ao crédito (apenas 1x por dia)">
+                                            + R$15 Crédito Diário
+                                        </button>
+                                    </form>
+                                </td>
+
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    <form action="/employee/register-consumption/<%= emp._id %>" method="POST" class="flex gap-1 items-center">
+                                        <input type="number" step="0.01" name="value" placeholder="Valor (R$)" min="0.01" required class="p-1 border border-gray-300 rounded-lg w-20 text-xs">
+                                        <input type="text" name="description" placeholder="Item" required class="p-1 border border-gray-300 rounded-lg w-20 text-xs">
+                                        <button type="submit" class="bg-gray-500 hover:bg-gray-600 text-white py-1 px-2 rounded-lg text-xs">
+                                            - Registrar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+</body>
+</html>
